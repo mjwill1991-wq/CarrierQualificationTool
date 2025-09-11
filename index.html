@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Carrier Qualification Tool</title>
+  <style>
+    :root {
+      --bg: #0f172a;           /* slate-900 */
+      --panel: #111827;        /* gray-900 */
+      --muted: #94a3b8;        /* slate-400 */
+      --text: #e5e7eb;         /* gray-200 */
+      --primary: #2563eb;      /* blue-600 */
+      --ok: #16a34a;           /* green-600 */
+      --warn: #f59e0b;         /* amber-500 */
+      --bad: #dc2626;          /* red-600 */
+      --info: #0891b2;         /* cyan-700 */
+      --btn: #1f2937;          /* gray-800 */
+      --btn-hover: #374151;    /* gray-700 */
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; background: radial-gradient(1200px 800px at 20% -10%, #0b1220, var(--bg));
+      color: var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      display: grid; place-items: center; padding: 24px;
+    }
+    .app {
+      width: 100%; max-width: 760px; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border: 1px solid rgba(255,255,255,.08); border-radius: var(--radius); box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    header { display:flex; align-items:center; gap:12px; padding:18px 20px; border-bottom:1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.2); backdrop-filter: blur(6px); }
+    header .dot { width:10px; height:10px; border-radius:50%; background: var(--primary); box-shadow: 0 0 12px rgba(37,99,235,.7); }
+    header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+    header .sub { color: var(--muted); font-weight: 500; }
+
+    .content { padding: 18px; }
+    .card { background: var(--panel); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 18px; }
+
+    .progress { height: 8px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+    .progress > div { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), #22d3ee); transition: width .25s ease; }
+
+    .question { font-size: 20px; font-weight: 650; line-height: 1.3; margin: 8px 0 14px; }
+    .buttons { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+    .buttons.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+
+    button.btn {
+      border: 1px solid rgba(255,255,255,.1);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.2));
+      border-radius: 12px; padding: 14px 12px; color: var(--text); font-weight: 650; font-size: 15px; cursor: pointer;
+      transition: transform .05s ease, background .2s ease; box-shadow: 0 2px 0 rgba(0,0,0,.35);
+    }
+    button.btn:hover { background: var(--btn-hover); }
+    button.btn:active { transform: translateY(1px); }
+
+    .row { display:flex; gap:10px; flex-wrap: wrap; margin-top: 12px; }
+    .tag { font-size: 12px; color: var(--muted); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); padding: 8px 10px; border-radius: 999px; }
+
+    .outcome { margin-top: 14px; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); }
+    .outcome.ok { background: rgba(22,163,74,.15); border-color: rgba(22,163,74,.35); }
+    .outcome.warn { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.35); }
+    .outcome.bad { background: rgba(220,38,38,.15); border-color: rgba(220,38,38,.35); }
+    .outcome.info { background: rgba(8,145,178,.15); border-color: rgba(8,145,178,.35); }
+
+    .footer { display:flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+    .foot-buttons { display:flex; gap:10px; }
+
+    .carrier-grid { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-top: 8px; }
+
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+
+    @media (max-width: 520px) {
+      .buttons, .buttons.two, .carrier-grid { grid-template-columns: 1fr; }
+      .question { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <header>
+      <div class="dot" aria-hidden="true"></div>
+      <h1>Carrier Qualification Tool <span class="sub">
+    </header>
+    <div class="content">
+      <div class="card">
+        <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
+        <div id="screen"></div>
+        <div class="footer">
+          <div class="muted small" id="crumbs"></div>
+          <div class="foot-buttons">
+            <button class="btn" id="backBtn" aria-label="Go back one step">◀︎ Back</button>
+            <button class="btn" id="restartBtn" aria-label="Restart the flow">↻ Restart</button>
+            <button class="btn" id="copyBtn" aria-label="Copy summary to clipboard">📋 Copy Summary</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="tag">Designed: Matthew Williams 2025</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---- Data model (easy to edit) -----------------------------------------
+    const FLOW = {
+      initial: {
+        title: "Initial qualification",
+        id: "initial",
+        questions: [
+          {
+            id: "iQ1",
+            text: "Is the customer over the age of 18?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "iQ2",
+            text: "Is the customer the owner or authorised representative of the account?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true },
+              { label: "UNSURE – Partner 🤝", value: "unsure", outcome: { type: "warn", text: "Partner with a connected team member to verify before handover." }, stop: true }
+            ]
+          },
+          {
+            id: "iQ3",
+            text: "Is the customer currently in contract / paying off a device?",
+            options: [
+              { label: "YES – Advise payout may be required, then Proceed ✅", value: "yes", outcome: { type: "info", text: "Advise payout of existing contract may be required. Proceed." } },
+              { label: "NO – Proceed ✅", value: "no", outcome: { type: "ok", text: "Proceed." } }
+            ]
+          },
+          {
+            id: "iQ4",
+            text: "If porting an existing number, does the customer have the account number & date of birth?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Eligible for NEW number ❌", value: "no", outcome: { type: "info", text: "Cannot port existing number. Customer is eligible for a NEW number instead." } }
+            ],
+            note: "If NO, you may still proceed with a NEW number."
+          }
+        ],
+        next: "carrierSelect"
+      },
+
+      carrierSelect: {
+        title: "Select a carrier",
+        id: "carrierSelect",
+        carriers: [
+          { id: "telstra", label: "Telstra" },
+          { id: "optus", label: "Optus" },
+          { id: "vodafone", label: "Vodafone" }
+        ]
+      },
+
+      telstra: {
+        title: "Telstra qualification",
+        id: "telstra",
+        questions: [
+          {
+            id: "tQ1",
+            text: "Does the customer have a current Driver Licence (Physical or Digital App) OR Australian Passport OR International Passport?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "tQ2",
+            text: "Does the customer have a current Medicare Card (Physical or Digital App)?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "tQ3",
+            text: "If using an International Passport, does the customer have more than 12 months of VISA validity? (Press Proceed if using AU Passport or Drivers Licence)",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "tQ4",
+            text: "Is the customer an existing Telstra Consumer or Telstra Business customer?",
+            options: [
+              { label: "Consumer – Proceed ✅", value: "consumer", outcome: { type: "ok", text: "Telstra Consumer – Proceed." } },
+              { label: "Business – Partner 🤝", value: "business", outcome: { type: "warn", text: "Telstra Business – Partner with connected team member to verify eligibility." }, stop: true },
+              { label: "Not with Telstra – Proceed ✅", value: "new", outcome: { type: "ok", text: "Not currently with Telstra – Proceed." } }
+            ]
+          }
+        ]
+      },
+
+      optus: {
+        title: "Optus qualification",
+        id: "optus",
+        questions: [
+          {
+            id: "oQ1",
+            text: "Does the customer have a current Driver Licence (Physical or Digital App) OR Australian Passport OR International Passport?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "oQ2",
+            text: "Does the customer have a current Medicare Card (Physical or Digital App)?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "oQ3",
+            text: "If using an International Passport, does the customer have more than 12 months of VISA validity? (Press Proceed if using AU Passport or Drivers Licence)",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "oQ4",
+            text: "Is the customer a current Optus mobile bundle customer?",
+            options: [
+              { label: "YES – Ineligible (retain bundle via Optus) ❌", value: "yes", outcome: { type: "bad", text: "Customer is ineligible here. Direct to Optus if they wish to retain bundle." }, stop: true },
+              { label: "NO – Proceed ✅", value: "no", outcome: { type: "ok", text: "Proceed." } }
+            ]
+          }
+        ]
+      },
+
+      vodafone: {
+        title: "Vodafone qualification",
+        id: "vodafone",
+        questions: [
+          {
+            id: "vQ1",
+            text: "Does the customer have a current Driver Licence (Physical ONLY) OR Australian Passport OR International Passport?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "vQ2",
+            text: "Does the customer have a current Medicare Card (Physical or Digital App)?",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          },
+          {
+            id: "vQ3",
+            text: "If using an International Passport, does the customer have more than 24 months of VISA validity? (Press Proceed if using AU Passport or Drivers Licence)",
+            options: [
+              { label: "YES – Proceed ✅", value: "yes", outcome: { type: "ok", text: "Proceed." } },
+              { label: "NO – Ineligible ❌", value: "no", outcome: { type: "bad", text: "Ineligible." }, stop: true }
+            ]
+          }
+        ]
+      }
+    };
+
+    // ---- State --------------------------------------------------------------
+    const state = {
+      phase: 'initial',        // 'initial' | 'carrierSelect' | carrier id
+      qIndex: 0,               // index within current phase questions
+      answers: [],             // {id, question, answerLabel, outcome}
+      notes: [],               // extra notes/outcomes (info/warn/ok/bad)
+      trail: []                // for back navigation
+    };
+
+    // ---- DOM helpers --------------------------------------------------------
+    const el = (sel) => document.querySelector(sel);
+    const screen = el('#screen');
+    const progressBar = el('#progressBar');
+    const crumbs = el('#crumbs');
+
+    const setProgress = () => {
+      const current = FLOW[state.phase];
+      const total = current?.questions?.length || 1;
+      const idx = current?.questions ? state.qIndex : 0;
+      const percent = Math.max(0, Math.min(100, Math.round(((idx) / total) * 100)));
+      progressBar.style.width = percent + '%';
+    };
+
+    const setCrumbs = () => {
+      const parts = [];
+      parts.push('Initial');
+      if (state.phase === 'carrierSelect' || ['telstra','optus','vodafone'].includes(state.phase)) parts.push('Carrier');
+      if (['telstra','optus','vodafone'].includes(state.phase)) parts.push(state.phase.charAt(0).toUpperCase() + state.phase.slice(1));
+      crumbs.textContent = parts.join(' → ');
+    };
+
+    const addOutcomeNote = (oc) => {
+      if (!oc) return;
+      state.notes.push(oc);
+    };
+
+    const renderOutcomeBadge = (oc) => {
+      if (!oc) return '';
+      const map = { ok: 'ok', warn: 'warn', bad: 'bad', info: 'info' };
+      const cls = map[oc.type] || 'info';
+      return `<div class="outcome ${cls}">${escapeHtml(oc.text)}</div>`;
+    };
+
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[s]));
+    }
+
+    // ---- Renderers ----------------------------------------------------------
+    const render = () => {
+      setProgress();
+      setCrumbs();
+
+      if (state.phase === 'carrierSelect') return renderCarrierSelect();
+
+      const block = FLOW[state.phase];
+      const q = block.questions[state.qIndex];
+
+      screen.innerHTML = `
+        <div aria-live="polite">
+          <div class="muted small">${escapeHtml(block.title)}</div>
+          <div class="question">${escapeHtml(q.text)}</div>
+          ${q.note ? `<div class="muted small" style="margin-bottom:8px">${escapeHtml(q.note)}</div>` : ''}
+          <div class="buttons ${q.options.length === 2 ? 'two' : ''}">
+            ${q.options.map((opt, i) => `<button class="btn" data-i="${i}">${escapeHtml(opt.label)}</button>`).join('')}
+          </div>
+          <div id="lastOutcome"></div>
+        </div>
+      `;
+
+      screen.querySelectorAll('button.btn').forEach(btn => btn.addEventListener('click', onAnswer));
+
+      // footer buttons availability
+      el('#backBtn').disabled = state.trail.length === 0;
+    };
+
+    const renderCarrierSelect = () => {
+      const block = FLOW.carrierSelect;
+      screen.innerHTML = `
+        <div aria-live="polite">
+          <div class="muted small">${escapeHtml(block.title)}</div>
+          <div class="question">Which carrier does the customer want to sign up with?</div>
+          <div class="carrier-grid">
+            ${block.carriers.map(c => `<button class="btn" data-carrier="${c.id}">${escapeHtml(c.label)}</button>`).join('')}
+          </div>
+          <div class="muted small" style="margin-top:10px">You'll continue the qualification for the chosen carrier.</div>
+        </div>
+      `;
+      screen.querySelectorAll('button.btn').forEach(btn => btn.addEventListener('click', (e) => {
+        const id = e.currentTarget.getAttribute('data-carrier');
+        state.trail.push({ phase: state.phase, qIndex: state.qIndex });
+        state.phase = id;
+        state.qIndex = 0;
+        render();
+      }));
+      el('#backBtn').disabled = state.trail.length === 0;
+    };
+
+    const renderFinal = (status, message) => {
+      const statusMap = {
+        ok: { label: 'Proceed ✅', cls: 'ok' },
+        bad: { label: 'Ineligible ❌', cls: 'bad' },
+        warn: { label: 'Partner 🤝', cls: 'warn' },
+        info: { label: 'Note ℹ️', cls: 'info' }
+      };
+      const meta = statusMap[status] || statusMap.info;
+
+      const summaryLines = state.answers.map(a => `• ${a.id}: ${a.answerLabel}`).join('\n');
+      const outcomeLines = state.notes.map(n => `• ${n.text}`).join('\n');
+
+      screen.innerHTML = `
+        <div>
+          <div class="question">Outcome</div>
+          <div class="outcome ${meta.cls}"><strong>${meta.label}</strong><br>${escapeHtml(message)}</div>
+          <div class="question" style="margin-top:14px">Summary</div>
+          <pre class="small" style="white-space: pre-wrap; background: rgba(255,255,255,.04); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08);">${escapeHtml(summaryLines || 'No questions answered.')}
+${escapeHtml(outcomeLines ? '\nNotes:\n' + outcomeLines : '')}</pre>
+          <div class="muted small" style="margin-top:8px">Use “Copy Summary” to copy these notes to your clipboard.</div>
+        </div>
+      `;
+
+      // max out progress visually
+      progressBar.style.width = '100%';
+      el('#backBtn').disabled = false;
+    };
+
+    // ---- Handlers -----------------------------------------------------------
+    const onAnswer = (e) => {
+      const block = FLOW[state.phase];
+      const q = block.questions[state.qIndex];
+      const idx = Number(e.currentTarget.getAttribute('data-i'));
+      const opt = q.options[idx];
+
+      // record answer
+      state.answers.push({ id: q.id, question: q.text, answerLabel: opt.label, outcome: opt.outcome });
+
+      // show immediate outcome badge
+      const lastOutcome = el('#lastOutcome');
+      lastOutcome.innerHTML = renderOutcomeBadge(opt.outcome);
+      addOutcomeNote(opt.outcome);
+
+      // stop condition
+      if (opt.stop) {
+        renderFinal(opt.outcome?.type || 'info', opt.outcome?.text || 'Stopped');
+        return;
+      }
+
+      // advance within block
+      if (state.qIndex < block.questions.length - 1) {
+        state.trail.push({ phase: state.phase, qIndex: state.qIndex });
+        state.qIndex++;
+        render();
+        return;
+      }
+
+      // end of block
+      if (block.next === 'carrierSelect') {
+        state.trail.push({ phase: state.phase, qIndex: state.qIndex });
+        state.phase = 'carrierSelect';
+        state.qIndex = 0;
+        render();
+        return;
+      }
+
+      // end of carrier flow -> final proceed
+      renderFinal('ok', 'All required checks for this section have passed. Proceed ✅');
+    };
+
+    const onBack = () => {
+      const last = state.trail.pop();
+      if (!last) return;
+      // Remove last recorded answer if we are going back from a question screen
+      if (FLOW[state.phase]?.questions && state.qIndex >= 0 && state.answers.length) {
+        state.answers.pop();
+        state.notes.pop();
+      }
+      state.phase = last.phase;
+      state.qIndex = last.qIndex;
+      render();
+    };
+
+    const onRestart = () => {
+      state.phase = 'initial';
+      state.qIndex = 0;
+      state.answers = [];
+      state.notes = [];
+      state.trail = [];
+      render();
+    };
+
+    const onCopy = async () => {
+      const lines = [];
+      lines.push('Carrier Qualification – Summary');
+      lines.push('');
+      state.answers.forEach(a => lines.push(`- ${a.id}: ${a.answerLabel}`));
+      if (state.notes.length) {
+        lines.push('');
+        lines.push('Notes:');
+        state.notes.forEach(n => lines.push(`- ${n.text}`));
+      }
+      const text = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Summary copied to clipboard');
+      } catch {
+        // Fallback: select + copy via hidden textarea
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('Summary copied'); } catch {}
+        finally { document.body.removeChild(ta); }
+      }
+    };
+
+    // Tiny toast
+    let toastT = null;
+    function showToast(msg){
+      let t = document.getElementById('toast');
+      if(!t){
+        t = document.createElement('div');
+        t.id = 'toast';
+        t.style.position = 'fixed';
+        t.style.left = '50%';
+        t.style.bottom = '26px';
+        t.style.transform = 'translateX(-50%)';
+        t.style.padding = '10px 14px';
+        t.style.background = 'rgba(0,0,0,.7)';
+        t.style.border = '1px solid rgba(255,255,255,.15)';
+        t.style.borderRadius = '999px';
+        t.style.color = 'white';
+        t.style.fontSize = '13px';
+        t.style.boxShadow = 'var(--shadow)';
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.style.opacity = '1';
+      clearTimeout(toastT);
+      toastT = setTimeout(() => t.style.opacity = '0', 1400);
+    }
+
+    // footer listeners
+    el('#backBtn').addEventListener('click', onBack);
+    el('#restartBtn').addEventListener('click', onRestart);
+    el('#copyBtn').addEventListener('click', onCopy);
+
+    // init
+    render();
+  </script>
+</body>
+</html>
